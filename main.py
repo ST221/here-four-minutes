@@ -1,49 +1,52 @@
 """Entry for "The Christmas Tree's Complaint on Christmas Morning" on make.fun.
 
-The tree is a tired co-worker. It names the one ornament it is proud of, counts its
-shift from December 1st, and only in the last words says whose shift was shorter.
+The tree reports a whole night's work, heaviest load last, and then the thanks it got.
+The sentence is built to stop dead: its shortest word is also its last one.
 
-Revised once against the brief: the first version wrote the sentence unchecked. The
-contest takes one line of at most 200 characters, told on Christmas morning with a
-concrete ornament and a date, so those are tested before entry.txt is written.
+The first draft of this script wrote the sentence without looking at it. This one counts
+what the contest counts (characters, lines) and checks what the joke depends on (the load
+comes before the morning, and nothing follows the last word) before a file is made.
 """
 
 import os
 import sys
 
-MOST = 200  # characters the gate accepts
+LIMIT = 200
+LOAD = ("214 ornaments", "a crooked star", "the cat")
 LINE = (
-    "I've held up this macaroni angel since December 1st, and this morning"
-    " the thank-yous all went to a man who was here four minutes."
+    "I held 214 ornaments, a crooked star and the cat all night without a sound,"
+    " and the first thing anybody said to me this morning was \"move.\""
 )
 
 
-def problems(line):
-    """Yield each term of the contest that the line would break."""
-    if not 0 < len(line.strip()) <= len(line) <= MOST:
-        yield f"length {len(line)} is outside 1 to {MOST}"
-    if len(line.splitlines()) != 1:
-        yield "it is not a single line"
-    if not line.endswith("four minutes."):
-        yield "the turn is no longer in the last words"
-    for detail in ("macaroni angel", "December 1st", "this morning"):
-        if detail not in line:
-            yield f"the detail '{detail}' is missing"
+def faults(line):
+    """Every reason not to send the line, as text."""
+    found = []
+    if len(line) > LIMIT:
+        found.append(f"{len(line) - LIMIT} characters too many")
+    if "\n" in line or line != line.strip():
+        found.append("more than one bare line")
+    spots = [line.find(thing) for thing in LOAD] + [line.find("this morning")]
+    if -1 in spots or spots != sorted(spots):
+        found.append("the load is missing or told out of order")
+    if not line.endswith(' "move."'):
+        found.append("something follows the last word")
+    return found
 
 
-def main():
-    wrong = list(problems(LINE))
-    if wrong:
-        sys.exit("entry.txt not written: " + "; ".join(wrong))
-    folder = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+def save(line, folder):
     os.makedirs(folder, exist_ok=True)
-    target = os.path.join(folder, "entry.txt")
-    with open(target, "wb") as out:
-        out.write(LINE.encode("utf-8"))
-    with open(target, "rb") as back:
-        if back.read().decode("utf-8") != LINE:
-            sys.exit("entry.txt does not hold the line that was written")
+    path = os.path.join(folder, "entry.txt")
+    data = line.encode("ascii")
+    with open(path, "wb") as out:
+        out.write(data)
+    with open(path, "rb") as again:
+        return again.read() == data
 
 
 if __name__ == "__main__":
-    main()
+    trouble = faults(LINE)
+    if trouble:
+        sys.exit("not written: " + ", ".join(trouble))
+    if not save(LINE, os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")):
+        sys.exit("entry.txt came back different")
